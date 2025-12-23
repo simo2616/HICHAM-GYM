@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>hicham | Professional Gym Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --neon: #00ff88; --red: #ff4d4d; --dark: #0a0a0a; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+        body { background: #000; color: #fff; min-height: 100vh; overflow-x: hidden; }
+        .bg-gym { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=2070'); background-size: cover; z-index: -1; }
+
+        #login-screen { height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .login-card { background: rgba(10,10,10,0.95); padding: 40px; border-radius: 25px; border: 1px solid var(--neon); width: 100%; max-width: 350px; text-align: center; }
+        .hicham-logo { font-family: 'Montserrat', sans-serif; font-size: 3rem; text-shadow: 0 0 15px var(--neon); cursor: pointer; }
+
+        #dashboard { display: none; padding: 15px; max-width: 1000px; margin: auto; }
+        .panel { background: rgba(15,15,15,0.9); padding: 20px; border-radius: 20px; border: 1px solid var(--neon); margin-bottom: 20px; }
+        
+        .input-group { display: flex; flex-direction: column; gap: 10px; }
+        input, select { padding: 12px; border-radius: 10px; border: 1px solid #333; background: #000; color: #fff; text-align: center; outline: none; font-size: 1rem; }
+        
+        .btn { padding: 12px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; width: 100%; }
+        .btn-add { background: var(--neon); color: #000; }
+        .btn-stop { background: var(--red); color: #fff; padding: 5px; border-radius: 8px; font-size: 0.8rem; }
+
+        /* نافذة المصاريف المخفية */
+        #finance-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 2000; align-items: center; justify-content: center; padding: 20px; }
+        .modal-content { background: #111; border: 2px solid var(--neon); padding: 25px; border-radius: 20px; width: 100%; max-width: 400px; }
+
+        .table-wrapper { overflow-x: auto; border-radius: 15px; background: rgba(0,0,0,0.8); }
+        table { width: 100%; border-collapse: collapse; min-width: 600px; }
+        th, td { padding: 15px; text-align: center; border-bottom: 1px solid #222; }
+        th { color: var(--neon); font-size: 0.8rem; }
+        .money-text { color: var(--neon); font-weight: bold; }
+        .timer { font-family: 'Montserrat'; font-size: 0.85rem; color: var(--neon); }
+    </style>
+</head>
+<body>
+
+    <div class="bg-gym"></div>
+    <audio id="gymAudio" loop><source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3" type="audio/mpeg"></audio>
+    <audio id="cashSound"><source src="https://www.myinstants.com/media/sounds/cash-register-purchase.mp3" type="audio/mpeg"></audio>
+
+    <div id="login-screen">
+        <div class="login-card">
+            <h1 class="hicham-logo">hicham</h1>
+            <input type="password" id="pass-code" placeholder="كلمة المرور">
+            <button class="btn btn-add" onclick="enterSystem()" style="margin-top:15px">دخول</button>
+        </div>
+    </div>
+
+    <div id="dashboard">
+        <header style="text-align: center; margin-bottom: 25px;">
+            <h1 class="hicham-logo" onclick="toggleFinanceModal()">hicham</h1>
+            <p style="font-size: 0.7rem; color: var(--neon); opacity: 0.7;">(اضغط على الاسم للمصاريف والأرباح)</p>
+        </header>
+
+        <div class="panel">
+            <div class="input-group">
+                <input type="text" id="m-name" placeholder="اسم المشترك">
+                <select id="m-months">
+                    <option value="1">شهر واحد (150 دج)</option>
+                    <option value="2">شهرين (300 دج)</option>
+                    <option value="3">3 أشهر (450 دج)</option>
+                </select>
+                <button class="btn btn-add" onclick="addNewMember()">تسجيل ودفع</button>
+            </div>
+        </div>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>الاسم</th>
+                        <th>المتبقي</th>
+                        <th>مبلغ الاسترجاع</th>
+                        <th>إجراء</th>
+                    </tr>
+                </thead>
+                <tbody id="list-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="finance-modal">
+        <div class="modal-content">
+            <h2 style="color: var(--neon); text-align: center; margin-bottom: 20px;">الإدارة المالية</h2>
+            <div id="daily-stats" style="text-align: center; margin-bottom: 20px; background: #222; padding: 10px; border-radius: 10px;"></div>
+            <div class="input-group">
+                <input type="number" id="exp-elect" placeholder="الكهرباء">
+                <input type="number" id="exp-gas" placeholder="الغاز">
+                <input type="number" id="exp-water" placeholder="الماء">
+                <input type="number" id="exp-items" placeholder="السلع (كرياتين، ماء...)">
+                <button class="btn btn-add" onclick="calculateFinal()" style="background:#fff; color:#000;">النتيجة النهائية</button>
+                <button class="btn" onclick="toggleFinanceModal()" style="background:transparent; color:red;">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // كلمة المرور 2004 كما طلبت
+        function enterSystem() {
+            if(document.getElementById('pass-code').value === "2004") {
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('dashboard').style.display = 'block';
+                document.getElementById('gymAudio').play();
+                startTimers();
+            } else { alert("الرمز 2004 خاطئ!"); }
+        }
+
+        let members = JSON.parse(localStorage.getItem('gym_v6_data')) || [];
+        let nextID = JSON.parse(localStorage.getItem('gym_v6_id')) || 1001;
+
+        function addNewMember() {
+            const name = document.getElementById('m-name').value;
+            const months = parseInt(document.getElementById('m-months').value);
+            if(!name) return alert("أدخل الاسم");
+
+            const end = new Date();
+            end.setMonth(end.getMonth() + months);
+
+            members.push({
+                id: nextID++,
+                name: name,
+                start: new Date().toISOString(),
+                end: end.toISOString(),
+                paid: months * 150,
+                date: new Date().toLocaleDateString()
+            });
+
+            document.getElementById('cashSound').play();
+            save();
+            render();
+            document.getElementById('m-name').value = "";
+        }
+
+        function getRefund(m) {
+            const start = new Date(m.start);
+            const now = new Date();
+            const daysUsed = Math.floor((now - start) / (1000 * 60 * 60 * 24)) + 1;
+            const refund = m.paid - (daysUsed * 15); // يخصم 15 دج عن كل يوم
+            return refund > 0 ? refund : 0;
+        }
+
+        function stopMember(id) {
+            const m = members.find(x => x.id === id);
+            const refundAmount = getRefund(m);
+            if(confirm(`إيقاف ${m.name}؟\nالمبلغ المسترجع: ${refundAmount} دج`)) {
+                members = members.filter(m => m.id !== id);
+                save();
+                render();
+            }
+        }
+
+        function toggleFinanceModal() {
+            const modal = document.getElementById('finance-modal');
+            if(modal.style.display !== 'flex') {
+                const today = new Date().toLocaleDateString();
+                const income = members.filter(m => m.date === today).reduce((s, m) => s + m.paid, 0);
+                document.getElementById('daily-stats').innerHTML = `أرباح اليوم: <span style="color:var(--neon)">${income} دج</span>`;
+                modal.style.display = 'flex';
+            } else { modal.style.display = 'none'; }
+        }
+
+        function calculateFinal() {
+            const today = new Date().toLocaleDateString();
+            const income = members.filter(m => m.date === today).reduce((s, m) => s + m.paid, 0);
+            const exp = (parseFloat(document.getElementById('exp-elect').value) || 0) +
+                        (parseFloat(document.getElementById('exp-gas').value) || 0) +
+                        (parseFloat(document.getElementById('exp-water').value) || 0) +
+                        (parseFloat(document.getElementById('exp-items').value) || 0);
+            alert(`الصافي اليومي: ${income - exp} دج`);
+        }
+
+        function save() {
+            localStorage.setItem('gym_v6_data', JSON.stringify(members));
+            localStorage.setItem('gym_v6_id', JSON.stringify(nextID));
+        }
+
+        function render() {
+            const body = document.getElementById('list-body');
+            body.innerHTML = "";
+            members.forEach(m => {
+                body.innerHTML += `<tr>
+                    <td>${m.id}</td>
+                    <td><b>${m.name}</b></td>
+                    <td id="t-${m.id}" class="timer">--:--</td>
+                    <td class="money-text">${getRefund(m)} دج</td>
+                    <td><button class="btn btn-stop" onclick="stopMember(${m.id})">إرجاع</button></td>
+                </tr>`;
+            });
+        }
+
+        function startTimers() {
+            render();
+            setInterval(() => {
+                members.forEach(m => {
+                    const el = document.getElementById(`t-${m.id}`);
+                    if(!el) return;
+                    const diff = new Date(m.end) - new Date();
+                    if(diff <= 0) { el.innerHTML = "منتهي"; el.style.color = "red"; }
+                    else {
+                        const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+                        const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                        el.innerHTML = `${d} يوم و ${h} ساعة`;
+                    }
+                });
+            }, 1000);
+        }
+    </script>
+</body>
+</html>
