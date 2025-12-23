@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>hicham | Professional Gym Manager</title>
+    <title>hicham | Pro Gym Manager</title>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&family=Cairo:wght@400;700&display=swap" rel="stylesheet">
     <style>
         :root { --neon: #00ff88; --red: #ff4d4d; --dark: #0a0a0a; }
@@ -34,7 +34,10 @@
         th, td { padding: 15px; text-align: center; border-bottom: 1px solid #222; }
         th { color: var(--neon); font-size: 0.8rem; }
         .money-text { color: var(--neon); font-weight: bold; }
-        .timer { font-family: 'Montserrat'; font-size: 0.85rem; color: var(--neon); }
+        
+        /* شكل العداد التنازلي */
+        .timer-box { font-family: 'Montserrat'; font-size: 0.9rem; color: var(--neon); font-weight: bold; text-shadow: 0 0 5px var(--neon); }
+        .expired { color: var(--red); text-shadow: 0 0 5px var(--red); }
     </style>
 </head>
 <body>
@@ -65,7 +68,7 @@
                     <option value="2">شهرين (300 دج)</option>
                     <option value="3">3 أشهر (450 دج)</option>
                 </select>
-                <button class="btn btn-add" onclick="addNewMember()">تسجيل ودفع</button>
+                <button class="btn btn-add" onclick="addNewMember()">تسجيل وبدء العد التنازلي</button>
             </div>
         </div>
 
@@ -75,8 +78,8 @@
                     <tr>
                         <th>ID</th>
                         <th>الاسم</th>
-                        <th>المتبقي</th>
-                        <th>مبلغ الاسترجاع</th>
+                        <th>الوقت المتبقي</th>
+                        <th>الاسترجاع (-15دج/يوم)</th>
                         <th>إجراء</th>
                     </tr>
                 </thead>
@@ -94,25 +97,25 @@
                 <input type="number" id="exp-gas" placeholder="الغاز">
                 <input type="number" id="exp-water" placeholder="الماء">
                 <input type="number" id="exp-items" placeholder="السلع (كرياتين، ماء...)">
-                <button class="btn btn-add" onclick="calculateFinal()" style="background:#fff; color:#000;">النتيجة النهائية</button>
+                <button class="btn btn-add" onclick="calculateFinal()" style="background:#fff; color:#000;">حساب النتيجة</button>
                 <button class="btn" onclick="toggleFinanceModal()" style="background:transparent; color:red;">إغلاق</button>
             </div>
         </div>
     </div>
 
     <script>
-        // كلمة المرور 2004 كما طلبت
+        // كلمة المرور 2004
         function enterSystem() {
             if(document.getElementById('pass-code').value === "2004") {
                 document.getElementById('login-screen').style.display = 'none';
                 document.getElementById('dashboard').style.display = 'block';
                 document.getElementById('gymAudio').play();
-                startTimers();
-            } else { alert("الرمز 2004 خاطئ!"); }
+                startLiveUpdates();
+            } else { alert("الرمز 2004 هو الصحيح!"); }
         }
 
-        let members = JSON.parse(localStorage.getItem('gym_v6_data')) || [];
-        let nextID = JSON.parse(localStorage.getItem('gym_v6_id')) || 1001;
+        let members = JSON.parse(localStorage.getItem('gym_v7_data')) || [];
+        let nextID = JSON.parse(localStorage.getItem('gym_v7_id')) || 1001;
 
         function addNewMember() {
             const name = document.getElementById('m-name').value;
@@ -137,18 +140,19 @@
             document.getElementById('m-name').value = "";
         }
 
-        function getRefund(m) {
+        function calculateRefund(m) {
             const start = new Date(m.start);
             const now = new Date();
-            const daysUsed = Math.floor((now - start) / (1000 * 60 * 60 * 24)) + 1;
-            const refund = m.paid - (daysUsed * 15); // يخصم 15 دج عن كل يوم
+            const diffTime = Math.abs(now - start);
+            const daysUsed = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1; 
+            const refund = m.paid - (daysUsed * 15);
             return refund > 0 ? refund : 0;
         }
 
         function stopMember(id) {
             const m = members.find(x => x.id === id);
-            const refundAmount = getRefund(m);
-            if(confirm(`إيقاف ${m.name}؟\nالمبلغ المسترجع: ${refundAmount} دج`)) {
+            const refund = calculateRefund(m);
+            if(confirm(`إيقاف اشتراك ${m.name}؟\nالمبلغ الواجب إرجاعه له: ${refund} دج`)) {
                 members = members.filter(m => m.id !== id);
                 save();
                 render();
@@ -172,12 +176,12 @@
                         (parseFloat(document.getElementById('exp-gas').value) || 0) +
                         (parseFloat(document.getElementById('exp-water').value) || 0) +
                         (parseFloat(document.getElementById('exp-items').value) || 0);
-            alert(`الصافي اليومي: ${income - exp} دج`);
+            alert(`الصافي (المداخيل - المصاريف): ${income - exp} دج`);
         }
 
         function save() {
-            localStorage.setItem('gym_v6_data', JSON.stringify(members));
-            localStorage.setItem('gym_v6_id', JSON.stringify(nextID));
+            localStorage.setItem('gym_v7_data', JSON.stringify(members));
+            localStorage.setItem('gym_v7_id', JSON.stringify(nextID));
         }
 
         function render() {
@@ -187,25 +191,40 @@
                 body.innerHTML += `<tr>
                     <td>${m.id}</td>
                     <td><b>${m.name}</b></td>
-                    <td id="t-${m.id}" class="timer">--:--</td>
-                    <td class="money-text">${getRefund(m)} دج</td>
-                    <td><button class="btn btn-stop" onclick="stopMember(${m.id})">إرجاع</button></td>
+                    <td id="timer-${m.id}" class="timer-box">يحسب...</td>
+                    <td id="refund-${m.id}" class="money-text">-- دج</td>
+                    <td><button class="btn btn-stop" onclick="stopMember(${m.id})">إيقاف</button></td>
                 </tr>`;
             });
         }
 
-        function startTimers() {
+        // دالة التحديث الحي للوقت والمبالغ
+        function startLiveUpdates() {
             render();
             setInterval(() => {
                 members.forEach(m => {
-                    const el = document.getElementById(`t-${m.id}`);
-                    if(!el) return;
-                    const diff = new Date(m.end) - new Date();
-                    if(diff <= 0) { el.innerHTML = "منتهي"; el.style.color = "red"; }
-                    else {
-                        const d = Math.floor(diff / (1000 * 60 * 60 * 24));
-                        const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-                        el.innerHTML = `${d} يوم و ${h} ساعة`;
+                    const timerEl = document.getElementById(`timer-${m.id}`);
+                    const refundEl = document.getElementById(`refund-${m.id}`);
+                    
+                    if(timerEl) {
+                        const now = new Date();
+                        const end = new Date(m.end);
+                        const diff = end - now;
+
+                        if(diff <= 0) {
+                            timerEl.innerHTML = "منتهي";
+                            timerEl.className = "timer-box expired";
+                        } else {
+                            const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+                            const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                            const min = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                            const s = Math.floor((diff % (1000 * 60)) / 1000);
+                            timerEl.innerHTML = `${d}ي ${h}:${min}:${s}`;
+                        }
+                    }
+
+                    if(refundEl) {
+                        refundEl.innerHTML = calculateRefund(m) + " دج";
                     }
                 });
             }, 1000);
